@@ -1345,3 +1345,123 @@ def delete_live_class(class_id):
     db.session.delete(live_class)
     db.session.commit()
     return jsonify({'message': 'Class deleted'})
+
+
+@lecturer_bp.route('/lecturer/report-card/<int:course_id>')
+@jwt_required()
+@role_required('lecturer')
+def course_report_card(course_id):
+    """Generate a printable report card for all students in a course."""
+    identity = get_identity()
+    course = Course.query.filter_by(id=course_id, lecturer_id=identity['id']).first()
+    if not course:
+        return jsonify({'error': 'Course not found or unauthorized'}), 404
+
+    # Get all enrolled students
+    enrollments = Enrollment.query.filter_by(course_id=course_id, status='active').all()
+
+    # Get all exams for this course
+    exams = Exam.query.filter_by(course_id=course_id).all()
+
+    # Build exam lookup by assessment type
+    exam_by_type = {}
+    for exam in exams:
+        assessment_type = infer_assessment_type(exam)
+        exam_by_type[assessment_type] = exam
+
+    # Assessment types in order
+    assessment_order = ['cat1', 'cat2', 'assignment', 'main_exam']
+
+    # Build student data
+    students_data = []
+    for enrollment in enrollments:
+        student = User.query.get(enrollment.student_id)
+        if not student:
+            continue
+
+        student_results = {
+            'student_id': student.id,
+            'student_name': f"{student.first_name} {student.last_name}",
+            'email': student.email,
+            'assessments': {},
+            'total_score': 0,
+            'total_possible': 0,
+            'percentage': 0,
+            'grade': '-'
+        }
+
+        # Get submissions for each assessment type
+        for assessment_type in assessment_order:
+            exam = exam_by_type.get(assessment_type)
+            if exam:
+                submission = Submission.query.filter_by(
+                    exam_id=exam.id,
+                    student_id=student.id
+                ).first()
+
+                total_marks = ASSESSMENT_TOTAL_MARKS.get(assessment_type, exam.total_marks)
+
+                if submission and submission.total_score is not None:
+                    score = submission.total_score
+                    # Normalize to standard marks if exam has different total
+                    if exam.total_marks != total_marks and exam.total_marks > 0:
+                        score = (submission.total_score / exam.total_marks) * total_marks
+
+                    student_results['assessments'][assessment_type] = {
+                        'score': round(score, 1),
+                        'total': total_marks,
+                        'percentage': round((score / total_marks) * 100, 1) if total_marks > 0 else 0,
+                        'status': 'graded' if exam.grades_released else 'pending'
+                    }
+                    student_results['total_score'] += score
+                    student_results['total_possible'] += total_marks
+                else:
+                    student_results['assessments'][assessment_type] = {
+                        'score': '-',
+                        'total': total_marks,
+                        'percentage': '-',
+                        'status': 'not_taken'
+                    }
+                    student_results['total_possible'] += total_marks
+            else:
+                student_results['assessments'][assessment_type] = {
+                    'score': '-',
+                    'total': ASSESSMENT_TOTAL_MARKS.get(assessment_type, 0),
+                    'percentage': '-',
+                    'status': 'no_exam'
+                }
+
+        # Calculate overall percentage and grade
+        if student_results['total_possible'] > 0:
+            student_results['percentage'] = round(
+                (student_results['total_score'] / student_results['total_possible']) * 100, 1
+            )
+            student_results['grade'] = _calculate_letter_grade(student_results['percentage'])
+
+        students_data.append(student_results)
+
+    # Sort by student name
+    students_data.sort(key=lambda x: x['student_name'])
+
+    return render_template(
+        'lecturer_report_card.html',
+        course=course,
+        students=students_data,
+        assessment_labels=ASSESSMENT_LABELS,
+        assessment_order=assessment_order,
+        generated_at=datetime.now().strftime('%B %d, %Y at %I:%M %p')
+    )
+
+
+def _calculate_letter_grade(percentage):
+    """Convert percentage to letter grade."""
+    if percentage >= 70:
+        return 'A'
+    elif percentage >= 60:
+        return 'B'
+    elif percentage >= 50:
+        return 'C'
+    elif percentage >= 40:
+        return 'D'
+    else:
+        return 'F'

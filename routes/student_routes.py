@@ -2,7 +2,7 @@ from flask import Blueprint, request, jsonify, render_template, current_app
 from flask_jwt_extended import jwt_required
 from database.models import (
     db, Course, Enrollment, Material, Lecture, Exam, Submission,
-    Question, Answer, LearningProgress, LiveClass
+    Question, Answer, LearningProgress, LiveClass, User
 )
 from utils.security import role_required, get_identity
 from utils.helpers import paginate_query, save_uploaded_file, allowed_file
@@ -531,6 +531,119 @@ def get_results():
         }
         results.append(entry)
     return jsonify({'results': results})
+
+
+@student_bp.route('/student/report-card')
+@jwt_required()
+@role_required('student')
+def report_card():
+    """Generate a printable report card showing all enrolled courses and grades."""
+    identity = get_identity()
+    student = User.query.get(identity['id'])
+    
+    # Get all active enrollments with course info
+    enrollments = Enrollment.query.filter_by(
+        student_id=identity['id'], 
+        status='active'
+    ).all()
+    
+    # Build report data for each enrolled course
+    report_data = []
+    for enrollment in enrollments:
+        course = Course.query.get(enrollment.course_id)
+        if not course:
+            continue
+            
+        # Get all exams for this course
+        exams = Exam.query.filter_by(course_id=course.id, is_published=True).all()
+        
+        # Get submissions/grades for each exam
+        course_results = []
+        total_score = 0
+        total_marks = 0
+        has_released_grades = False
+        
+        for exam in exams:
+            submission = Submission.query.filter_by(
+                exam_id=exam.id,
+                student_id=identity['id']
+            ).first()
+            
+            if submission and exam.grades_released:
+                has_released_grades = True
+                if submission.total_score is not None:
+                    total_score += submission.total_score
+                    total_marks += exam.total_marks
+                
+                course_results.append({
+                    'exam_title': exam.title,
+                    'exam_type': exam.exam_type,
+                    'score': submission.total_score,
+                    'total_marks': exam.total_marks,
+                    'percentage': round((submission.total_score / exam.total_marks) * 100, 1) if exam.total_marks > 0 else 0,
+                    'status': 'graded'
+                })
+            elif submission and not exam.grades_released:
+                course_results.append({
+                    'exam_title': exam.title,
+                    'exam_type': exam.exam_type,
+                    'score': None,
+                    'total_marks': exam.total_marks,
+                    'percentage': None,
+                    'status': 'pending'
+                })
+        
+        # Calculate course overall percentage
+        course_percentage = None
+        course_grade = None
+        if total_marks > 0:
+            course_percentage = round((total_score / total_marks) * 100, 1)
+            course_grade = _calculate_letter_grade(course_percentage)
+        
+        report_data.append({
+            'course_code': course.code,
+            'course_title': course.title,
+            'lecturer': f"{lecturer.first_name} {lecturer.last_name}" if (lecturer := User.query.get(course.lecturer_id)) else 'N/A',
+            'enrolled_at': enrollment.enrolled_at,
+            'results': course_results,
+            'total_score': total_score if total_marks > 0 else None,
+            'total_marks': total_marks if total_marks > 0 else None,
+            'percentage': course_percentage,
+            'grade': course_grade,
+            'status': 'completed' if has_released_grades and course_results else 'in_progress'
+        })
+    
+    # Calculate overall GPA across all courses
+    overall_percentage = None
+    overall_grade = None
+    if report_data:
+        valid_percentages = [r['percentage'] for r in report_data if r['percentage'] is not None]
+        if valid_percentages:
+            overall_percentage = round(sum(valid_percentages) / len(valid_percentages), 1)
+            overall_grade = _calculate_letter_grade(overall_percentage)
+    
+    return render_template(
+        'report_card.html',
+        student=student,
+        courses=report_data,
+        overall_percentage=overall_percentage,
+        overall_grade=overall_grade,
+        generated_at=datetime.now()
+    )
+
+
+def _calculate_letter_grade(percentage):
+    """Calculate letter grade from percentage."""
+    if percentage >= 70:
+        return {'letter': 'A', 'class': 'distinction'}
+    elif percentage >= 60:
+        return {'letter': 'B', 'class': 'credit'}
+    elif percentage >= 50:
+        return {'letter': 'C', 'class': 'pass'}
+    elif percentage >= 40:
+        return {'letter': 'D', 'class': 'pass'}
+    else:
+        return {'letter': 'F', 'class': 'fail'}
 
 
 # ──────────────── LIVE CLASSES ROUTES ────────────────

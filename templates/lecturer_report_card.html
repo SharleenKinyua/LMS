@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Course Report Card - {{ course.code }}</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: #f5f5f5;
+            color: #333;
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #1a1a1a 0%, #2d2d2d 100%);
+            color: white;
+            padding: 30px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        .header h1 {
+            font-size: 28px;
+            font-weight: 600;
+            margin-bottom: 10px;
+        }
+
+        .header-info {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 30px;
+            margin-top: 15px;
+            font-size: 14px;
+        }
+
+        .header-info span {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: #ccc;
+        }
+
+        .header-info strong {
+            color: white;
+        }
+
+        .actions {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            border: none;
+            transition: all 0.2s;
+        }
+
+        .btn-primary {
+            background: #1a1a1a;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #333;
+        }
+
+        .btn-secondary {
+            background: white;
+            color: #333;
+            border: 1px solid #ddd;
+        }
+
+        .btn-secondary:hover {
+            background: #f5f5f5;
+        }
+
+        .stats-bar {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 24px;
+            font-weight: 700;
+            color: #1a1a1a;
+        }
+
+        .stat-label {
+            font-size: 12px;
+            color: #666;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .report-table-container {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            overflow: hidden;
+        }
+
+        .report-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+
+        .report-table thead {
+            background: #1a1a1a;
+            color: white;
+        }
+
+        .report-table th {
+            padding: 14px 12px;
+            text-align: left;
+            font-weight: 600;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+            border-right: 1px solid #333;
+        }
+
+        .report-table th:last-child {
+            border-right: none;
+        }
+
+        .report-table td {
+            padding: 12px;
+            border-bottom: 1px solid #eee;
+            border-right: 1px solid #f0f0f0;
+        }
+
+        .report-table td:last-child {
+            border-right: none;
+        }
+
+        .report-table tbody tr:hover {
+            background: #f8f9fa;
+        }
+
+        .report-table tbody tr:nth-child(even) {
+            background: #fafafa;
+        }
+
+        .student-name {
+            font-weight: 600;
+            color: #1a1a1a;
+        }
+
+        .student-email {
+            font-size: 11px;
+            color: #666;
+        }
+
+        .score-cell {
+            text-align: center;
+            font-weight: 500;
+        }
+
+        .score-pending {
+            color: #999;
+            font-style: italic;
+        }
+
+        .score-missing {
+            color: #ccc;
+        }
+
+        .grade-badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 4px;
+            font-weight: 700;
+            font-size: 12px;
+            text-align: center;
+            min-width: 30px;
+        }
+
+        .grade-a { background: #d4edda; color: #155724; }
+        .grade-b { background: #e2e3e5; color: #383d41; }
+        .grade-c { background: #fff3cd; color: #856404; }
+        .grade-d { background: #f8d7da; color: #721c24; }
+        .grade-f { background: #f5c6cb; color: #721c24; }
+
+        .percentage-bar {
+            width: 100%;
+            height: 6px;
+            background: #eee;
+            border-radius: 3px;
+            overflow: hidden;
+            margin-top: 4px;
+        }
+
+        .percentage-fill {
+            height: 100%;
+            border-radius: 3px;
+            transition: width 0.3s;
+        }
+
+        .footer {
+            margin-top: 20px;
+            padding: 20px;
+            background: white;
+            border-radius: 8px;
+            text-align: center;
+            font-size: 12px;
+            color: #666;
+        }
+
+        @media print {
+            body {
+                background: white;
+            }
+
+            .container {
+                padding: 0;
+                max-width: 100%;
+            }
+
+            .actions {
+                display: none;
+            }
+
+            .header {
+                background: #1a1a1a !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+
+            .report-table thead {
+                background: #1a1a1a !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+
+            .grade-a, .grade-b, .grade-c, .grade-d, .grade-f {
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+
+            .stat-card {
+                box-shadow: none;
+                border: 1px solid #ddd;
+            }
+
+            .report-table-container {
+                box-shadow: none;
+            }
+
+            .footer {
+                box-shadow: none;
+                border-top: 1px solid #ddd;
+            }
+        }
+
+        @media screen and (max-width: 768px) {
+            .header-info {
+                flex-direction: column;
+                gap: 10px;
+            }
+
+            .report-table {
+                font-size: 11px;
+            }
+
+            .report-table th,
+            .report-table td {
+                padding: 8px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>{{ course.code }} - {{ course.title }}</h1>
+            <div class="header-info">
+                <span>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                        <circle cx="9" cy="7" r="4"></circle>
+                    </svg>
+                    <strong>Total Students:</strong> {{ students|length }}
+                </span>
+                <span>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <polyline points="12 6 12 12 16 14"></polyline>
+                    </svg>
+                    <strong>Generated:</strong> {{ generated_at }}
+                </span>
+                <span>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                        <polyline points="14 2 14 8 20 8"></polyline>
+                    </svg>
+                    <strong>Course Report</strong>
+                </span>
+            </div>
+        </div>
+
+        <div class="actions">
+            <button class="btn btn-primary" onclick="window.print()">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align: middle; margin-right: 6px;">
+                    <polyline points="6 9 6 2 18 2 18 9"></polyline>
+                    <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+                    <rect x="6" y="14" width="12" height="8"></rect>
+                </svg>
+                Print Report
+            </button>
+            <button class="btn btn-secondary" onclick="window.close()">
+                Close
+            </button>
+        </div>
+
+        {% if students %}
+        <div class="stats-bar">
+            <div class="stat-card">
+                <div class="stat-value">{{ students|length }}</div>
+                <div class="stat-label">Total Students</div>
+            </div>
+            {% set graded_count = students|selectattr("grade", "equalto", "A")|list|length %}
+            <div class="stat-card">
+                <div class="stat-value">{{ graded_count }}</div>
+                <div class="stat-label">Grade A</div>
+            </div>
+            {% set graded_b = students|selectattr("grade", "equalto", "B")|list|length %}
+            <div class="stat-card">
+                <div class="stat-value">{{ graded_b }}</div>
+                <div class="stat-label">Grade B</div>
+            </div>
+            {% set pass_count = students|selectattr("percentage", "ge", 40)|list|length %}
+            <div class="stat-card">
+                <div class="stat-value">{{ ((pass_count / students|length) * 100)|round|int }}%</div>
+                <div class="stat-label">Pass Rate</div>
+            </div>
+            {% set avg_percent = (students|map(attribute="percentage")|sum / students|length)|round(1) %}
+            <div class="stat-card">
+                <div class="stat-value">{{ avg_percent }}%</div>
+                <div class="stat-label">Class Average</div>
+            </div>
+        </div>
+
+        <div class="report-table-container">
+            <table class="report-table">
+                <thead>
+                    <tr>
+                        <th style="width: 25%;">Student</th>
+                        {% for type in assessment_order %}
+                        <th style="text-align: center;">{{ assessment_labels[type] }}</th>
+                        {% endfor %}
+                        <th style="text-align: center;">Total</th>
+                        <th style="text-align: center;">%</th>
+                        <th style="text-align: center;">Grade</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for student in students %}
+                    <tr>
+                        <td>
+                            <div class="student-name">{{ student.student_name }}</div>
+                            <div class="student-email">{{ student.email }}</div>
+                        </td>
+                        {% for type in assessment_order %}
+                        {% set assessment = student.assessments.get(type, {}) %}
+                        <td class="score-cell">
+                            {% if assessment.status == 'graded' %}
+                                <span title="{{ assessment.percentage }}%">{{ assessment.score }}</span>
+                                <div class="percentage-bar">
+                                    <div class="percentage-fill" style="width: {{ assessment.percentage }}%; background: {% if assessment.percentage >= 70 %}#28a745{% elif assessment.percentage >= 50 %}#ffc107{% else %}#dc3545{% endif %};"></div>
+                                </div>
+                            {% elif assessment.status == 'pending' %}
+                                <span class="score-pending">Pending</span>
+                            {% elif assessment.status == 'not_taken' %}
+                                <span class="score-missing">-</span>
+                            {% else %}
+                                <span class="score-missing">-</span>
+                            {% endif %}
+                        </td>
+                        {% endfor %}
+                        <td class="score-cell" style="font-weight: 600;">
+                            {% if student.total_possible > 0 %}
+                                {{ student.total_score|round(1) }} / {{ student.total_possible }}
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+                        <td class="score-cell" style="font-weight: 600;">
+                            {% if student.percentage > 0 %}
+                                {{ student.percentage }}%
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+                        <td class="score-cell">
+                            {% if student.grade != '-' %}
+                                <span class="grade-badge grade-{{ student.grade|lower }}">{{ student.grade }}</span>
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div style="background: white; padding: 40px; text-align: center; border-radius: 12px;">
+            <p style="color: #666;">No enrolled students found for this course.</p>
+        </div>
+        {% endif %}
+
+        <div class="footer">
+            <p>Course Performance Report generated by Aura Education LMS</p>
+            <p style="margin-top: 5px; font-size: 11px; color: #999;">This document is confidential and intended for authorized personnel only.</p>
+        </div>
+    </div>
+</body>
+</html>
